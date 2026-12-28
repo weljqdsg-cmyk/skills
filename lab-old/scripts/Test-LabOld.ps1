@@ -1,6 +1,6 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param([ValidateSet('Check','Status','Tools')][string]$Mode = 'Check')
+param([ValidateSet('Check','Status','Tools','Local')][string]$Mode = 'Check')
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -44,6 +44,16 @@ foreach ($name in $checks.Keys) {
         (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -cne $checks[$name]) {
         throw "Launcher missing or changed. Review $name before using this skill."
     }
+}
+
+# Read the verified workstation profile without starting a network connection.
+if ($Mode -eq 'Local') {
+    [ordered]@{
+        server=$cfg.server
+        remoteUser=$cfg.remoteUser
+        jobs=(Join-Path $base '计算任务')
+    } | ConvertTo-Json -Compress
+    return
 }
 
 # The installed launcher checks the local network profile, peer, host key and account.

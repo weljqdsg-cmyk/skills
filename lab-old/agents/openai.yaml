@@ -1,4 +1,4 @@
 interface:
-  display_name: "旧服务器 SSH"
-  short_description: "连接旧服务器 lab-old，检查计算进度、传输算例及运行 Fluent 或 MATLAB"
-  default_prompt: "使用 $lab-old 验证旧服务器 SSH 登录和算例目录，查看是否有 Fluent 或 MATLAB 计算进程。"
+  display_name: "旧服务器后台计算"
+  short_description: "通过 SSH 在旧服务器后台运行 Fluent 或 MATLAB，查询进度并取回结果"
+  default_prompt: "使用 $lab-old 检查旧服务器连接和最近的计算任务，只读查看状态，先不提交新计算。"
