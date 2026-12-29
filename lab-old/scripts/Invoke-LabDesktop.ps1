@@ -78,7 +78,7 @@ function Write-DeskState($State) {
 function Get-PairedProfile {
  Assert-OrdinaryPath $sshCheck
  $code=[IO.File]::ReadAllText($sshCheck).Replace(([string][char]13+[char]10),[string][char]10)
- if((Get-Sha ([Text.Encoding]::UTF8.GetBytes($code))) -cne '0152139032E687013C3BAFC4F9DEEC8E7CD140CE97EEEDB139D48E282F8F73BF'){
+ if((Get-Sha ([Text.Encoding]::UTF8.GetBytes($code))) -cne '6A35ECC75C9FA62494310E9D228714549A457052CCD55672F41111C5F161866C'){
    throw 'Review the updated lab-old SSH verifier before use.'
  }
  & $sshCheck -Mode Local | ConvertFrom-Json

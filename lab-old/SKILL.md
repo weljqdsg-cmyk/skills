@@ -1,11 +1,11 @@
 ---
 name: lab-old
-description: "当用户提到旧服务器或 lab-old，要求连接、传文件、运行 Fluent 或 MATLAB、查进度、取结果或查看和操作远程桌面时使用。按意图选用 SSH 或 RustDeskMCP，也可在同一任务中配合使用。限本工作站已绑定的旧服务器，不用于其他主机。"
+description: "当用户提到旧服务器或 lab-old，要求首次部署、申请接入、导入邀请、连接、传文件、运行 Fluent 或 MATLAB、查进度、取结果或查看和操作远程桌面时使用。按意图选用 SSH 或 RustDeskMCP，也可在同一任务中配合使用。限本人申请或已授权的实验室旧服务器。"
 ---
 
 # 旧服务器
 
-用户只需说目标，无需选择协议或再调用其他技能。先按任务选择能完成工作的方式。使用本工作站原 Windows 登录账户和 PowerShell 7.2 及以上版本。脚本位于本技能的 `scripts` 目录。
+用户只需说目标，无需选择协议或再调用其他技能。先按任务选择能完成工作的方式。使用本人的 Windows 登录账户。原配对要求 PowerShell 7.2 以上，成员接入要求 7.3 以上。脚本位于本技能的 `scripts` 目录。
 
 ```powershell
 $codexRoot = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
@@ -14,6 +14,10 @@ $check = Join-Path $tools 'Test-LabOld.ps1'
 $run = Join-Path $tools 'Invoke-LabCase.ps1'
 $d = Join-Path $tools 'Invoke-LabDesktop.ps1'
 ```
+
+## 首次部署先做这一步
+
+用户希望安装并部署或申请接入，或交来 .labold 文件时，按[新成员接入流程](references/enrollment.md)操作。先执行 `& (Join-Path $tools 'Join-LabOld.ps1') -Action Status`。没有配对且用户要求部署时，执行 `-Action Prepare` 并只给出申请文件和摘要，随后等待批准。不要要求新成员先提供启动器、组网密钥或服务器地址。若历史配对已存在，保留原配置，不重复申请。单纯查连接只做检查。
 
 | 用户的目标 | 如何执行 |
 | --- | --- |
@@ -29,9 +33,9 @@ $d = Join-Path $tools 'Invoke-LabDesktop.ps1'
 
 ## 本机依赖
 
-这份技能使用已有的 `lab-old` OpenSSH 别名、普通用户、远端用户目录下的 `cases` 文件夹，以及已审核的 `Start-LabOld.cmd` 和 `Start-LabOld.ps1`。启动器的 `check` 模式应校验专用主机公钥、严格 SSH 配置和组网节点，成功时返回退出码 0、`SSH OK   主机名\用户名` 及 `Route: p2p` 或 `Route: relay(2)`。不要用仅输出成功标记的脚本代替真实检查。
+以下字段只供维护原有的手动配对。新成员由接入脚本管理独立的 SSH 配置、EasyTier 客户端和启动流程，不需要手工填写。原有工作站使用已有的 `lab-old` OpenSSH 别名、普通用户、远端用户目录下的 `cases` 文件夹，以及已审核的 `Start-LabOld.cmd` 和 `Start-LabOld.ps1`。启动器的 `check` 模式应校验专用主机公钥、严格 SSH 配置和组网节点，成功时返回退出码 0、`SSH OK   主机名\用户名` 及 `Route: p2p` 或 `Route: relay(2)`。不要用仅输出成功标记的脚本代替真实检查。
 
-本机配置单独保存在 `%USERPROFILE%\.ssh\lab-old-skill.json`。若缺少此文件，先确认工作站、目标主机、普通账户及可信启动器。下面仅列出字段格式，示例值不可直接用于连接。
+本机配置单独保存在 `%USERPROFILE%\.ssh\lab-old-skill.json`。缺少此文件时，申请接入请直接使用 `Join-LabOld.ps1 -Action Prepare`。下方字段仅用于排查旧版手工配对的历史配置，不能用于新成员接入。
 
 ```json
 {

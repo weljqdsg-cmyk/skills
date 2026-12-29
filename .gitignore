@@ -30,3 +30,13 @@ RustDeskMCP-*.zip
 verification-v*-mcp*.json
 /lab-old/**/*.exe
 /lab-old/**/*.dll
+
+# Never publish per-member enrollment material.
+*.labold
+*.dpapi
+LabOld.request.json
+lab-old-member/
+*.p7m
+*.p12
+*.cer
+**/Approve-LabMember.ps1

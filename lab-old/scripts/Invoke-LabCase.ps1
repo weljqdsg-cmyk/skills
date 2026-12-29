@@ -30,9 +30,12 @@ $text=[IO.File]::ReadAllText($check).Replace(([string][char]13+[char]10),[string
 $sha=[Security.Cryptography.SHA256]::Create()
 try { $digest=[BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($text))).Replace('-','') }
 finally { $sha.Dispose() }
-if ($digest -cne '0152139032E687013C3BAFC4F9DEEC8E7CD140CE97EEEDB139D48E282F8F73BF') { throw 'Review the changed lab-old verifier before submitting work.' }
+if ($digest -cne '6A35ECC75C9FA62494310E9D228714549A457052CCD55672F41111C5F161866C') { throw 'Review the changed lab-old verifier before submitting work.' }
 $profileInfo=(& $check -Mode Local | ConvertFrom-Json)
 $root=$profileInfo.jobs
+if($profileInfo.PSObject.Properties['sshConfig']){
+    $sshFlags=@('-F',[string]$profileInfo.sshConfig)+$sshFlags
+}
 
 function Assert-PlainPath([string]$Path) {
     $node=Get-Item -LiteralPath $Path -Force
@@ -164,6 +167,7 @@ if ($Action -in @('Validate','Submit')) {
     $sourceDir=Get-Item -LiteralPath $Source -Force
     if(!$sourceDir.PSIsContainer -or $sourceDir.FullName.Length -lt 4){throw 'Use a prepared input directory, not an entire drive.'}
     Assert-PlainPath $sourceDir.FullName
+    if($sourceDir.FullName -match '(?i)(?:^|[\\/])(?:\.ssh|lab-old-member|lab-old-et|LabOldDesktop)(?:[\\/]|$)'){throw 'Do not stage input from a protected profile directory.'}
     $prefix=$sourceDir.FullName.TrimEnd('\')+'\'
     if(($root+'\').StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Input folder includes the job registry.'}
     if(!(Test-Path -LiteralPath (Join-Path $prefix $Entry) -PathType Leaf)){throw 'Entry file missing.'}
@@ -171,7 +175,7 @@ if ($Action -in @('Validate','Submit')) {
     $reserve=@('lc.stdout.log','lc.stderr.log','lc.matlab.log')
     foreach($item in $list){
         if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'No links or junctions in the input tree.'}
-        if($item.Name -in $reserve -or $item.Name -match '^(\.git|\.ssh|\.env(?:\..*)?|id_(?:dsa|ecdsa|rsa|ed25519)(?:_sk)?(?:\..*)?|\.aws|\.codex|\.gnupg|\.netrc|\.npmrc|credentials|known_hosts|authorized_keys)$|\.(?:pfx|pem|key|p12|ppk|kdbx)$'){throw "Remove private or reserved items from the staging copy: $($item.Name)"}
+        if($item.Name -in $reserve -or $item.Name -match '^(\.git|\.ssh|\.env(?:\..*)?|id_(?:dsa|ecdsa|rsa|ed25519)(?:_sk)?(?:\..*)?|\.aws|\.codex|\.gnupg|\.netrc|\.npmrc|credentials(?:\.json)?|known_hosts(?:_lab_old)?|authorized_keys|lab-old-member|lab-old-et|ssh_config|LabOld\.request\.json|lab-old-skill\.json|member\.toml|lab-relay\.toml|lab\.toml|binding-v\d+\.bin|session\.bin)$|\.(?:pfx|pem|key|p12|ppk|kdbx|dpapi|labold|p7m)$'){throw "Remove private or reserved items from the staging copy: $($item.Name)"}
         if($item.FullName.Substring($prefix.Length).Length -gt 165){throw 'Shorten an overlong input path.'}
     }
     $filesIn=@($list|Where-Object {!$_.PSIsContainer})

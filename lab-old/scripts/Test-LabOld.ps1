@@ -9,9 +9,24 @@ if (!$IsWindows) { throw 'This skill requires Windows and PowerShell 7.' }
 $profilePath = Join-Path $env:USERPROFILE '.ssh\lab-old-skill.json'
 if (!(Test-Path -LiteralPath $profilePath -PathType Leaf) -or
     ((Get-Item -LiteralPath $profilePath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-    throw 'Set up the local lab-old-skill.json profile as described in SKILL.md.'
+    throw 'Not enrolled. On a new computer use Join-LabOld.ps1 -Action Prepare. See references/enrollment.md.'
 }
 $cfg = [IO.File]::ReadAllText($profilePath) | ConvertFrom-Json -AsHashtable
+$sshConfigArgs=@()
+if($cfg.Contains('memberSchema')){
+    . (Join-Path $PSScriptRoot 'LabMember.Common.ps1')
+    $paths=Get-MemberPaths
+    Assert-MemberReady $paths
+    $s=Get-LabMemberSession $paths $cfg
+    if($Mode -eq 'Local'){
+        [ordered]@{server=$s.server;remoteUser=$s.remoteUser;jobs=$s.jobs;sshConfig=$s.sshConfig;expires=$s.expires} | ConvertTo-Json -Compress
+        return
+    }
+    $memberResult=& (Join-Path $PSScriptRoot 'Start-LabMember.ps1')
+    if($memberResult.ssh -ne 'OK' -or $memberResult.route -notmatch '^(p2p|relay\(2\))$'){throw 'Member verification failed.'}
+    $route=@('Route: '+$memberResult.route)
+    $sshConfigArgs=@('-F',$s.sshConfig)
+} else {
 foreach ($key in 'workstation','localUser','server','remoteUser','launcherDirectory','cmdSha256','scriptSha256') {
     if (!$cfg.ContainsKey($key) -or $cfg[$key] -isnot [string] -or [string]::IsNullOrWhiteSpace($cfg[$key])) {
         throw "Missing profile value: $key"
@@ -67,6 +82,8 @@ if ($rc -ne 0 -or !($start -match ('^SSH OK\s+' + $expected + '\s*$'))) {
 $route = @($start | Where-Object { $_ -match '^Route: (p2p|relay\(2\))$' })
 if ($route.Count -ne 1) { throw 'The approved EasyTier route could not be confirmed.' }
 
+}
+
 # Only fixed, read-only remote probes. Nothing from the working directory is executed.
 $baseProbe = @'
 $ErrorActionPreference='Stop'
@@ -103,7 +120,7 @@ $probe = @($baseProbe.Trim(), $extra.Trim(), '$result | ConvertTo-Json -Depth 5 
 $probe = $probe -replace '\r?\n', '; '
 $command = 'powershell.exe -NoProfile -NonInteractive -Command "' + $probe + '"'
 $ssh = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
-$data = @(& $ssh -T -n -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=12 -o StrictHostKeyChecking=yes lab-old $command)
+$data = @(& $ssh -T -n @sshConfigArgs -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=12 -o StrictHostKeyChecking=yes lab-old $command)
 if ($LASTEXITCODE -ne 0 -or $data.Count -ne 1) { throw 'Remote status probe failed. No compute job was submitted.' }
 $info = ConvertFrom-Json -InputObject $data[0] -AsHashtable
 $wantedPath = '\A[A-Za-z]:\\Users\\' + [regex]::Escape($cfg.remoteUser) + '\\cases\z'
