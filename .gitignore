@@ -20,3 +20,13 @@ __pycache__/
 *.pyc
 Thumbs.db
 .DS_Store
+# Keep RustDeskMCP runtime and device pairing outside the skill.
+LabOldDesktop/
+binding-v*.bin
+peer.bin
+session.bin
+RustDeskMCP/
+RustDeskMCP-*.zip
+verification-v*-mcp*.json
+/lab-old/**/*.exe
+/lab-old/**/*.dll
