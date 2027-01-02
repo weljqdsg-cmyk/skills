@@ -40,3 +40,18 @@ lab-old-member/
 *.p12
 *.cer
 **/Approve-LabMember.ps1
+
+# Installer outputs and temporary job metadata stay outside Git.
+*.exe
+*.dll
+*.zip
+*.part
+*.stamp
+*.p7b
+*.p7s
+files.sha256
+lab-old-backups/
+lab-old-stage-*/
+lab-old-qa-*/
+**/ld-*/
+**/lc-*/

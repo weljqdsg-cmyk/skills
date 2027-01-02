@@ -3,7 +3,9 @@
 [CmdletBinding()]param()
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
+$PSNativeCommandUseErrorActionPreference=$false
 . (Join-Path $PSScriptRoot 'LabMember.Common.ps1')
+. (Join-Path $PSScriptRoot 'LabTransport.ps1')
 $paths=Get-MemberPaths
 Assert-MemberReady $paths
 $cfg=Read-MemberRecord $paths.profile
@@ -67,25 +69,24 @@ try{
      if($LASTEXITCODE -eq 0 -and $rows.Count -eq 1){break}
      Start-Sleep -Milliseconds 850
    }while($wait.Elapsed.TotalSeconds -lt 32)
-   if($LASTEXITCODE -or $rows.Count -ne 1){throw 'No verified member route. Check the issued credential, relay and expiry with the administrator.'}
+   if($LASTEXITCODE -or $rows.Count -gt 1){throw 'Cannot verify a unique EasyTier route.'}
+   if(!$rows.Count){throw 'PeerUnavailable'}
    $verified=0
    # EasyTier omits false feature flags in verbose JSON.
    $public=@(& $cli -p $rpc -o json -v peer list |ConvertFrom-Json -AsHashtable |Where-Object {$_['route'] -and $_['route']['feature_flag'] -and $_['route']['feature_flag']['is_public_server'] -eq $true})
    if($LASTEXITCODE){throw 'Unable to verify relay identity.'}
    foreach($row in $public){
       foreach($link in $row.peer.conns){
-        if($link.noise_remote_static_pubkey -cne $cfg.relayPin -or $link.secure_auth_level -cne 'PeerVerified'){throw 'Relay identity mismatch.'}
+        if($link.noise_remote_static_pubkey -cne $cfg.relayPin -or $link.secure_auth_level -cne 'PeerVerified'){throw 'RelayIdentityMismatch'}
         $verified++
       }
    }
    if($rows[0].cost -ceq 'relay(2)' -and $verified -lt 1){throw 'No trusted relay connection found.'}
    Confirm-MemberProcess @(Get-MemberListeners)
-   $who=& $paths.ssh -T -n -F $session.sshConfig lab-old whoami.exe
-   if($LASTEXITCODE -or !$who -or @($who).Count -ne 1 -or $who.Trim() -ine ($session.server+'\'+$session.remoteUser)){throw 'SSH identity check failed. Do not trust a replacement host key.'}
+   $who=@(& $paths.ssh -T -n -F $session.sshConfig -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=1 lab-old whoami.exe 2>&1)
+   if($LASTEXITCODE){throw (Get-LabFailure ($who -join ' '))}
+   if($who.Count -ne 1 -or ([string]$who[0]).Trim() -ine ($session.server+'\'+$session.remoteUser)){throw 'UnexpectedRemoteIdentity'}
    [pscustomobject]@{ssh='OK';route=[string]$rows[0].cost}
-}catch{
-   if($started -and !$started.HasExited){$started.Kill();$null=$started.WaitForExit(3000)}
-   throw
 }finally{
    if($started){$started.Dispose()}
    $mutex.ReleaseMutex()

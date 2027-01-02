@@ -86,6 +86,15 @@ function New-DeviceRequest {
     if([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($pending)) -ine $paths.sshDir -or [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($paths.device)) -ine $paths.sshDir){throw 'Unexpected device location.'}
     [IO.Directory]::Move($pending,$paths.device)
 }
+function Assert-LabRelayRecord([string]$Endpoint,[string]$Pin){
+    if($Endpoint -cnotmatch '\A(?:https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?|tcp://[a-zA-Z0-9.-]+:[0-9]{1,5})\z' -or
+       $Pin -cnotmatch '\A[A-Za-z0-9+/]{43}=\z'){throw 'Unsupported relay.'}
+    $url=$null
+    if(![Uri]::TryCreate($Endpoint,[UriKind]::Absolute,[ref]$url) -or $url.Port -lt 1 -or $url.Port -gt 65535 -or
+       $url.IsLoopback -or $url.IsUnc -or $url.HostNameType -notin 'Dns','IPv4' -or $url.Host -match '^(0\.|169\.254\.|255\.)'){throw 'Unsupported relay.'}
+    $key=[Convert]::FromBase64String($Pin)
+    if($key.Length -ne 32 -or [Convert]::ToBase64String($key) -cne $Pin -or [Linq.Enumerable]::SequenceEqual($key,[byte[]]::new(32))){throw 'Unexpected relay identity.'}
+}
 function Read-Approval {
     if(!$Approval -or !$ApprovalSha256){throw 'Supply the approved file and the SHA-256 supplied by the administrator through a trusted channel.'}
     $f=Get-Item -LiteralPath $Approval -Force
@@ -116,7 +125,10 @@ function Read-Approval {
     if($data.schema -cne 'LabOld.Grant.1' -or $data.requestHash -cne $ownerInfo.requestHash -or $data.id -cne $req.id -or $data.id -cnotmatch '\A[a-f0-9]{32}\z' -or $data.user -cne ('lm'+$req.id.Substring(0,10))){throw 'This invitation does not belong to this request.'}
     if([long]$data.expires -le [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()){throw 'This invitation expired. Ask the administrator to renew it.'}
     if($data.server -cnotmatch '\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z' -or $data.hostKey -cnotmatch '\Assh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}\z'){throw 'Invalid SSH target.'}
-    if($data.network -cnotmatch '\A[A-Za-z0-9_.-]{1,100}\z' -or $data.credential -cnotmatch '\A[A-Za-z0-9+/]{43}=\z' -or $data.relayPin -cnotmatch '\A[A-Za-z0-9+/]{43}=\z' -or $data.relay -cnotmatch '\Ahttps://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/?\z'){throw 'Unexpected network profile.'}
+    if($data.network -cnotmatch '\A[A-Za-z0-9_.-]{1,100}\z' -or $data.credential -cnotmatch '\A[A-Za-z0-9+/]{43}=\z' -or $data.relayPin -cnotmatch '\A[A-Za-z0-9+/]{43}=\z'){throw 'Unexpected network profile.'}
+    # All fields below are covered by the administrator's out-of-band approval digest.
+    # Do not discover or replace a relay key from a live endpoint.
+    Assert-LabRelayRecord $data.relay $data.relayPin
     $ip=[Net.IPAddress]::Parse([string]$data.serverIP)
     $addr=[Net.IPAddress]::Parse([string]$data.memberIP)
     if($ip.AddressFamily -ne 'InterNetwork' -or $addr.AddressFamily -ne 'InterNetwork' -or $ip.ToString() -cne $data.serverIP -or $addr.ToString() -cne $data.memberIP -or $ip -eq $addr -or $ip.ToString().Split('.')[0] -in '0','127' -or (($ip.ToString().Split('.')[0..2] -join '.') -ne ($addr.ToString().Split('.')[0..2] -join '.'))){throw 'Incorrect overlay addressing.'}

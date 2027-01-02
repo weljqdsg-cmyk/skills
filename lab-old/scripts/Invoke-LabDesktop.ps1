@@ -78,13 +78,13 @@ function Write-DeskState($State) {
 function Get-PairedProfile {
  Assert-OrdinaryPath $sshCheck
  $code=[IO.File]::ReadAllText($sshCheck).Replace(([string][char]13+[char]10),[string][char]10)
- if((Get-Sha ([Text.Encoding]::UTF8.GetBytes($code))) -cne '6A35ECC75C9FA62494310E9D228714549A457052CCD55672F41111C5F161866C'){
+ if((Get-Sha ([Text.Encoding]::UTF8.GetBytes($code))) -cne '449E873C3CAB40268B3463E07CFDDEA72F4E228FF1481F1C9F1F55663E491B11'){
    throw 'Review the updated lab-old SSH verifier before use.'
  }
  & $sshCheck -Mode Local | ConvertFrom-Json
 }
 function Confirm-OldSsh {
- $r=& $sshCheck -Mode Check | ConvertFrom-Json
+ $r=& $sshCheck -Mode Check -NoOpen | ConvertFrom-Json
  if($r.ssh -cne 'OK' -or $r.computer -ine $profileInfo.server -or $r.user -ine $profileInfo.remoteUser){throw 'Unexpected or unavailable SSH identity.'}
  [string]$r.route
 }
